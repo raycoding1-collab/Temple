@@ -25,7 +25,7 @@ const STOPS = [
   { id: "garden", name: "Garden, spring", eye: [13.2, -5, 13], at: [23.5, 9.5, 9.8], fov: 50, text: "Raked gravel, seven stones and cherry trees on the east side." },
   { id: "autumn", name: "Maples, autumn", eye: [-40, -30, 14], at: [-15, -2, 11], fov: 38, text: "Maples turn along the west side, around the bell tower and the waterfall pool." },
   { id: "winter", name: "Crag, winter", eye: [9, 47, 21], at: [-7.5, 10, 16.5], fov: 43, text: "Snow lies on basalt columns and pines to the north. The waterfall starts here." },
-  { id: "turtle", name: "Turtle", eye: [31, -76, 5.2], at: [1, -36, 9], fov: 36, text: "The head is one sculpted form with plated scales, heavy lids and a pine growing on its brow." },
+  { id: "turtle", name: "Turtle", eye: [31, -76, 5.6], at: [6.5, -36, 8.4], fov: 40, text: "The head is one sculpted form with plated scales, heavy lids and a pine growing on its brow." },
 ];
 const SHOTS = [["hero", "The whole island at dusk"], ["horizon", "From the water, with the moon behind the pagoda"], ["hall", "Main hall and stage"], ["entrance", "Entrance and karahafu gable"], ["altar", "Gilded Buddha inside the main hall"],
   ["pagoda", "Five-storey pagoda"], ["eaves", "Bracket sets under the pagoda eaves"], ["gate", "Gate and arched bridge"], ["garden", "Raked garden in spring"], ["autumn", "Maples and bell tower"],
@@ -45,6 +45,7 @@ $("stops").innerHTML = STOPS.map((s, i) => `<button id="s-${s.id}" data-i="${i}"
 const caption = s => { $("ct").textContent = s.name; $("cp").textContent = s.text; };
 caption(STOPS[0]);
 $("reel").innerHTML = SHOTS.map(([f, t]) => `<figure><img src="renders/${f}.jpg" alt="${t}" loading="lazy"><figcaption>${t}</figcaption></figure>`).join("");
+$("reel").addEventListener("error", e => e.target.closest("figure")?.remove(), true);       // skip a picture that is not there
 const step = d => $("reel").scrollBy({ left: d * $("reel").clientWidth, behavior: still ? "auto" : "smooth" });
 $("gallery").onclick = () => $("dlg").showModal();
 $("close").onclick = () => $("dlg").close();
