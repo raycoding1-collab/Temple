@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hōrai-ji temple model</title>
+<meta name="claude:search" content="Interactive 3D model of Hōrai-ji, an imagined Japanese temple built on the back of a giant stone sea turtle, with a different season on each side. Drag to orbit, zoom, jump between the main hall, pagoda, gate, garden and other stops, switch between dusk, day and night, and open a gallery of still renders. Looks like an illustrated diorama of vermilion halls, maples and cherry blossom on misty water.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff4e4;--deep:#1a1d38;--red:#d63c22;--veil:rgba(22,22,44,.62)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;background:var(--deep) url(renders/hero.jpg) center/cover}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1.2s;touch-action:none;outline-offset:-3px}
+.live canvas{opacity:1}
+header{position:fixed;inset:0 0 auto 0;padding:18px 20px 60px;display:flex;gap:12px 20px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;background:linear-gradient(rgba(20,20,42,.66),transparent);pointer-events:none}
+header>*{pointer-events:auto}
+h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Shippori Mincho",serif;margin:0}
+header p{margin:6px 0 0;max-width:34ch;text-shadow:0 1px 6px rgba(20,20,42,.8)}
+nav,.tools{display:flex;gap:6px}
+button{font:500 15px/1.2 inherit;font-family:inherit;color:var(--ink);background:var(--veil);border:0;border-radius:4px;min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
+button:hover{background:rgba(60,48,80,.85)}
+button[aria-pressed=true]{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+footer{position:fixed;inset:auto 0 0 0;padding:70px 20px 18px;background:linear-gradient(transparent,rgba(20,20,42,.80));pointer-events:none}
+footer>*{pointer-events:auto}
+#cap{max-width:62ch;margin:0 0 12px;pointer-events:none}
+h2{font:700 22px/1.2 "Shippori Mincho",serif;margin:0 0 3px}
+#cap p{margin:0}
+nav{overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding:4px 20px}
+nav button{flex:none}
+#load{position:fixed;left:20px;right:20px;bottom:176px;max-width:340px}
+#load div{height:4px;background:rgba(255,244,228,.25);margin-top:6px}
+#load i{display:block;height:100%;width:0;background:var(--red)}
+.live #load{display:none}
+dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#14162c;color:var(--ink)}
+.reel{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory}
+figure{flex:0 0 100%;margin:0;scroll-snap-align:center;display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%}
+figure img{width:100%;height:100%;object-fit:contain}
+figcaption{padding:10px 20px 74px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:6px}
+@media(max-width:600px){header p{display:none}header{padding:14px 16px 50px}footer{padding:60px 16px 14px}nav{margin-inline:-16px;padding-inline:16px}button{padding:0 12px}#cap p{font-size:15px}#load{left:16px;right:16px}}
+@media(prefers-reduced-motion:reduce){canvas{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage"></div>
+<header>
+  <div><h1>Hōrai-ji</h1><p>A temple on the back of a stone sea turtle, with a season on each side. Drag to look around.</p></div>
+  <div class="tools" id="moods" role="group" aria-label="Time of day">
+    <button id="m-dusk" data-mood="dusk" aria-pressed="true">Dusk</button>
+    <button id="m-day" data-mood="day" aria-pressed="false">Day</button>
+    <button id="m-night" data-mood="night" aria-pressed="false">Night</button>
+    <button id="gallery">Renders</button>
+  </div>
+</header>
+<div id="load" role="status"><span id="msg">Loading the model</span><div><i id="bar"></i></div></div>
+<footer>
+  <div id="cap" aria-live="polite"><h2 id="ct"></h2><p id="cp"></p></div>
+  <nav id="stops" aria-label="Places in the model"></nav>
+</footer>
+<dialog id="dlg" aria-label="Still renders">
+  <div class="reel" id="reel" tabindex="0"></div>
+  <div class="bar"><button id="prev">Previous</button><button id="close">Back to the model</button><button id="next">Next</button></div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
