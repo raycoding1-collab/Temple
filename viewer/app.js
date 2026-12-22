@@ -224,16 +224,20 @@ const falling = [
 const flies = fall(70, [-3, -20, 3], .34, [38, 16, 6], 0, ["#d8ff7a", "#ffe27a"], 3);
 
 // ------------------------------------------------------------------ temple material patch: baked lantern light
+// polished metal mirrors the lamps instead of glowing evenly: two soft lamp shapes, seen in the reflection direction
+const LAMPS_IN_METAL = `vec3 rr=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+float ms=.10+.42*smoothstep(-.35,.95,rr.y)+2.1*pow(max(dot(rr,vec3(.0,.55,.835)),0.),9.)+1.1*pow(max(dot(rr,vec3(-.80,.22,.56)),0.),14.)+.8*pow(max(dot(rr,vec3(.86,.10,.50)),0.),18.);`;
 function patch(m, inst) {
+  const metal = m.name === "gold" || m.name === "bronze";
   m.onBeforeCompile = s => {
     s.uniforms.uLamp = U.lamp;
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 ${inst ? "_shade" : "_lamp"};varying vec2 vL;`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvL=${inst ? "vec2(_shade.y,_shade.x)" : "_lamp.xy"};`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vL;uniform float uLamp;")
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=(diffuseColor.rgb+.012)*vec3(1.,.54,.22)*uLamp*(vL.x*1.6+vL.x*vL.x*1.1)${inst ? "*.5" : ""};`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${metal ? LAMPS_IN_METAL : "float ms=1.;"}totalEmissiveRadiance+=ms*(diffuseColor.rgb+.012)*vec3(1.,.54,.22)*uLamp*(vL.x*1.6+vL.x*vL.x*1.1)${inst ? "*.5" : ""};`)
       // the baked occlusion sits in the colour; take most of it back out of direct sunlight, which has real shadows
-      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\nfloat ok=max(vL.y,.16);reflectedLight.directDiffuse*=${inst ? "mix(1.,1./ok,.35)*.74" : "mix(1.,1./ok,.75)"};reflectedLight.indirectSpecular*=ok;`);
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\nfloat ok=max(vL.y,.16);reflectedLight.directDiffuse*=${inst ? "mix(1.,1./ok,.35)*.74" : "mix(1.,1./ok,.75)"};reflectedLight.indirectSpecular*=ok;${metal ? "reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(1.6,1.3,.8));" : ""}`);
   };
-  m.customProgramCacheKey = () => inst ? "i" : "v";
+  m.customProgramCacheKey = () => inst ? "i" : metal ? "m" : "v";
 }
 
 // ------------------------------------------------------------------ light and mood
@@ -337,14 +341,24 @@ function frame() {
 }
 
 // ------------------------------------------------------------------ load
-async function fetchBytes(url) {
-  const r = await fetch(url); if (!r.ok) throw new Error(r.status + " " + url);
-  const total = +r.headers.get("Content-Length") || 0, parts = []; let n = 0; const rd = r.body.getReader();
-  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; $("msg").textContent = `Loading the model, ${(n / 1e6).toFixed(1)} MB` + (total ? ` of ${(total / 1e6).toFixed(1)}` : ""); $("bar").style.width = Math.min(98, 100 * n / (total || 16e6)) + "%"; }
-  const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out.buffer;
+// The model is one .glb, or base64 text in parts on hosts that only serve text (see site.mjs).
+const unbase64 = t => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t); const b = atob(t), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+const join = L => { const a = new Uint8Array(L.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of L) { a.set(p, o); o += p.length; } return a; };
+async function fetchModel() {
+  const meta = document.querySelector("meta[name=model]"), total = +meta.dataset.bytes; let n = 0;
+  return join(await Promise.all(meta.content.split(" ").map(async url => {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status + " " + url);
+    const got = [], rd = r.body.getReader();
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      got.push(value); n += value.length;
+      $("msg").textContent = `Loading the model, ${(n / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; $("bar").style.width = Math.min(98, 100 * n / total) + "%";
+    }
+    const all = join(got); return url.endsWith(".txt") ? unbase64(new TextDecoder().decode(all)) : all;
+  }))).buffer;
 }
 try {
-  const buf = await fetchBytes("temple.glb");
+  const buf = await fetchModel();
   $("msg").textContent = "Preparing the scene";
   await MeshoptDecoder.ready;
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf, "");

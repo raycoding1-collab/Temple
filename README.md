@@ -16,7 +16,7 @@ The idea comes from Mount Hōrai, the legendary island of the immortals.
 |---|---|
 | `model/temple.blend` | The full scene for Blender 5.3 or later. Opens lit for dusk with 14 cameras; press F12 to render. |
 | `viewer/temple.glb` | The real-time model, with lighting baked per vertex. |
-| `viewer/` | Interactive viewer: orbit, 11 camera stops, dusk, day and night. |
+| `viewer/` | Interactive viewer: orbit, 11 camera stops, dusk, day and night. `site.mjs` packages it for hosts that don't serve `.glb`. |
 | `viewer/renders/` | Still renders from Cycles. |
 | `src/` | The Python that builds everything. There are no downloaded models or textures. |
 | `DESIGN.md` | The plan: concept, site, buildings and how the roofs work. |
@@ -30,7 +30,7 @@ blossoms, leaves, needles and other plant pieces placed as instances. The real-t
 cd viewer && python3 -m http.server
 ```
 
-Then go to http://localhost:8000. It needs a network connection the first time, for three.js and fonts.
+Then go to http://localhost:8000. three.js is included in `viewer/lib`; only the two web fonts come from the network.
 
 `temple.glb` uses the `EXT_mesh_gpu_instancing`, `EXT_meshopt_compression` and `EXT_texture_webp`
 extensions, which three.js supports with its meshopt decoder. To work in Blender, use the `.blend`: it has the

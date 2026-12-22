@@ -152,6 +152,17 @@ def colour(mat, P, N, rnd):
 
 
 # ------------------------------------------------------------------ light baking with Embree
+def relax(v, tri, P, reach=.22, rounds=3):
+    """Average a per-vertex value along short edges: removes ray noise on fine meshes, leaves large faces alone."""
+    e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    e = e[np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1) < reach]
+    a, b, n = np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]]), len(v)
+    c = np.bincount(a, minlength=n)
+    for _ in range(rounds):
+        v = np.where(c > 0, .4 * v + .6 * np.bincount(a, v[b], n) / np.maximum(c, 1), v)
+    return v
+
+
 def bake(scn, P, N, nray=28, dist=7.0):
     n = len(P)
     ao = np.zeros(n)
@@ -311,7 +322,7 @@ def main(out):
     tex = {k: (g.image(png(a)), g.image(png(b))) for k, (a, b) in textures().items()}
     MATS = dict(
         paint=dict(r=.50, m=0, t="paint", s=.45), wood=dict(r=.74, m=0, t="wood", s=.5), tile=dict(r=.46, m=.1, t="tile", s=1 / 1.12),
-        stone=dict(r=.90, m=0, t="stone", s=.40), sand=dict(r=.95, m=0, t="sand", s=.9), gold=dict(r=.30, m=1, t="paint", s=1.0), bronze=dict(r=.5, m=.7, t="stone", s=1.0),
+        stone=dict(r=.90, m=0, t="stone", s=.40), sand=dict(r=.95, m=0, t="sand", s=.9), gold=dict(r=.28, m=1), bronze=dict(r=.5, m=.7, t="stone", s=1.0),
         glow=dict(r=.8, m=0, e=1), glowred=dict(r=.7, m=0, e=1), water=dict(r=.08, m=0), fall=dict(r=.4, m=0, a=1), eye=dict(r=.08, m=0), leaf=dict(r=.7, m=0, d=1))
     ids = {}
     for k, v in MATS.items():
@@ -353,6 +364,7 @@ def main(out):
                 ao, lamp = np.ones(len(idx)), np.zeros(len(idx))
             else:
                 ao, lamp = bake(scn, Pu, Nu, 28 if len(idx) > 3000 else 48)
+                ao, lamp = (relax(q_, inv.reshape(-1, 3), Pu) for q_ in (ao, lamp))
             ao, lamp = ao[inv], lamp[inv]
             k = np.clip(.16 + .84 * ao ** 1.15, 0, 1)
             C = np.clip(C, 0, 1) * k[:, None] if grp not in ("glow", "glowred") else C

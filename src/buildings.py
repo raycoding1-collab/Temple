@@ -75,63 +75,159 @@ def bay(mb, f, off, x0, x1, z0, z1, kind, r=.24):
 
 # =================================================================== Buddha
 def buddha(p, s=1.0, mat="goldleaf"):
-    """Seated figure on a lotus with a flame-edged halo, facing -Y."""
+    """Seated figure in meditation on a lotus, with a flame-edged boat-shaped halo, facing -Y."""
     b = MB()
+    B = lambda c, r, sg=20, rg=14, M=None: b.blob(c, r, mat, sg, rg, M=M)
+    # ---- lotus seat
     b.lathe([(1.25, 0), (1.25, .12), (1.05, .16), (1.05, .34), (1.18, .38), (1.18, .46)], 8, "black", smooth=False, split=10)
     b.lathe([(1.20, .455), (1.22, .47), (1.20, .485)], 8, "gold", smooth=False, split=10, cap=False)
-    for k, (n, r, z, q) in enumerate(((16, .92, .54, .30), (16, .90, .70, .30), (14, .78, .82, .26))):
+    for k, (n, r, z) in enumerate(((16, .92, .54), (16, .90, .70), (14, .78, .82))):
         for i in range(n):
             a = (i + k * .5) * TAU / n
             M = T(r * math.cos(a), r * math.sin(a), z) @ Rz(a) @ Ry(-.55 if k else .9)
-            b.blob(M[:3, 3], (.07, .19, .17), mat, 7, 5, M=M)
+            b.blob(M[:3, 3], (.07, .19, .17), mat, 9, 7, M=M)
     b.lathe([(.80, .46), (.86, .80), (.84, .92)], 24, mat)
-    B = lambda c, r, sg=16, rg=10, M=None: b.blob(c, r, mat, sg, rg, M=M)
-    for sx in (-1, 1):                          # crossed legs, arms
-        B((sx * .42, -.16, 1.06), (.46, .30, .17), M=Rz(-sx * .35))
-        B((sx * .20, -.44, 1.02), (.36, .15, .11), M=Rz(sx * .3))
-        B((sx * .44, .05, 1.78), (.16, .17, .22))
-        B((sx * .52, .00, 1.52), (.12, .14, .34), M=Ry(sx * -.12))
+    # ---- body: solids whose front surface the robe folds follow
+    solids = [((0, .05, 1.42), (.42, .27, .50)), ((0, .03, 1.72), (.47, .25, .27))]
+    for c, r in solids:
+        B(c, r, 28, 20)
+    for sx in (-1, 1):
+        B((sx * .42, -.16, 1.06), (.46, .30, .17), 24, 14, M=Rz(-sx * .35))
+        B((sx * .20, -.44, 1.02), (.36, .15, .11), 20, 12, M=Rz(sx * .3))
+        B((sx * .45, .05, 1.78), (.16, .17, .22))
+        B((sx * .25, .045, 1.87), (.27, .16, .095), M=Ry(sx * .34))                          # slope from neck to shoulder
+        B((sx * .53, .00, 1.52), (.12, .14, .34), M=Ry(sx * -.12))
         B((sx * .34, -.24, 1.27), (.30, .11, .10), M=Rz(sx * .75))
-        B((sx * .235, .0, 2.30), (.035, .06, .13))
-    B((0, .05, 1.42), (.42, .27, .50))
-    B((0, .03, 1.72), (.46, .25, .26))
-    B((0, -.36, 1.22), (.17, .10, .06))
-    b.cyl((0, .03, 1.86), (0, .02, 2.12), .13, .12, 14, mat)
-    B((0, -.01, 2.33), (.215, .235, .28))
-    B((0, .03, 2.46), (.225, .235, .19))
-    B((0, .04, 2.65), (.12, .12, .10))
-    for i, z in enumerate(np.linspace(1.12, 1.75, 6)):  # robe folds
-        t = np.linspace(-.9, .9, 12)
-        y = -.235 - .06 * math.sin(i)
-        P = np.stack([.40 * np.sin(t) + .05, y - .07 * np.cos(t) + 0 * t, z + .26 * np.abs(t + .3) ** 1.5 * .5], 1)
-        b.tube(P, .018, 6, mat)
-    # halo: ring, rays and flame rim
-    c = np.array([0, .34, 2.25])
-    for r0, r1 in ((.42, .48), (.60, .64)):
-        a = np.linspace(0, TAU, 41)
-        b.tube(c + np.stack([(r0 + r1) / 2 * np.cos(a), 0 * a, (r0 + r1) / 2 * np.sin(a)], 1), (r1 - r0) / 2, 6, mat)
-    for a in np.arange(24) * TAU / 24:
+        # sleeve folds
+        for k, z in enumerate((1.74, 1.62, 1.50, 1.38)):
+            a = np.linspace(-2.45, -.70, 12)
+            q = np.stack([.112 * np.cos(a), .136 * np.sin(a), .05 * np.cos(a * 1.4) - .02 * k], 1) * [sx, 1, 1]
+            b.tube(np.array([sx * (.535 + .012 * k), .0, z]) + q, .012 * np.sin(np.linspace(.12, math.pi - .12, 12)) + .001, 6, mat)
+
+    def front(x, z):
+        y = np.full(np.shape(x), 9.0)
+        for c, r in solids:
+            q = 1 - ((x - c[0]) / r[0]) ** 2 - ((z - c[2]) / r[2]) ** 2
+            y = np.minimum(y, np.where(q > 0, c[1] - r[1] * np.sqrt(np.maximum(q, 0)), 9.0))
+        return y
+    t = np.linspace(0, 1, 26)
+    for k in range(9):                                    # robe falling from the left shoulder across the chest
+        x = (.27 + .012 * k) * (1 - t) + (-.36 + .006 * k) * t
+        z = 1.93 * (1 - t) + (1.60 - .075 * k) * t - (.10 + .030 * k) * np.sin(math.pi * t)
+        y = front(x, z)
+        ok = y < 5
+        b.tube(np.stack([x, y - .004, z], 1)[ok], (.022 if k == 0 else .013) * np.sin(np.clip(t[ok], .10, .92) * math.pi) ** .5, 7, mat)
+    # ---- hands resting in the lap, thumbs touching
+    for sx, z in ((1, 1.205), (-1, 1.245)):
+        B((sx * .165, -.385, z), (.105, .085, .038), 14, 9)
+        for k in range(4):
+            u = np.linspace(0, 1, 7)
+            b.tube(np.stack([sx * (.13 - .235 * u), -.325 - .036 * k + 0 * u, z + .014 * np.sin(math.pi * u)], 1), .0185 * np.sqrt(np.clip(1.06 - u ** 4, .05, 1)), 8, mat)
+        b.tube(np.array([(sx * .15, -.40, 1.25), (sx * .10, -.43, 1.29), (sx * .05, -.445, 1.325), (sx * .004, -.45, 1.335)]), [.022, .021, .018, .013], 8, mat)
+    # ---- neck with three creases
+    b.lathe([(.150, 1.86), (.132, 1.91), (.124, 1.97), (.121, 2.03), (.120, 2.09), (.122, 2.16)], 20, mat, T(0, .025, 0), cap=False)
+    for z in (1.98, 2.03, 2.08):
+        a = np.linspace(0, TAU, 25)
+        b.tube(np.stack([.126 * np.cos(a), .025 + .126 * np.sin(a), z + .010 * np.sin(a)], 1), .0055, 6, mat)
+    # ---- head: an ellipsoid with the features raised on it. u is the angle from the face front, v the height angle
+    hc, hr = np.array([0, -.005, 2.345]), np.array([.212, .232, .285])
+    g = lambda x, w: np.exp(-(x / w) ** 2)
+
+    def face(u, v):
+        m = np.abs(u)
+        d = .050 * g(u, .062 + .05 * smooth(.05, -.20, v)) * smooth(.27, -.17, v) * smooth(-.30, -.20, v)       # nose
+        d = d + .013 * g(m - .115, .05) * g(v + .185, .045)                                                       # nostrils
+        d = d + .013 * g(v - (.13 + .11 * np.sin(np.clip(m / .68, 0, 1) * math.pi)), .036) * smooth(.74, .50, m)  # brows
+        d = d - .016 * g(m - .30, .16) * g(v - .055, .085) + .021 * g(m - .30, .125) * g(v + .015, .062)          # sockets and lids
+        d = d + .015 * g(u, .115) * g(v + .345, .030) + .017 * g(u, .095) * g(v + .415, .034)                     # lips
+        d = d + .014 * g(m - .46, .24) * g(v + .20, .20) + .016 * g(u, .17) * g(v + .66, .13)                     # cheeks, chin
+        n = np.stack([np.sin(u) * np.cos(v), -np.cos(u) * np.cos(v), np.sin(v)], -1)
+        return hc + n * hr * (1 + d[..., None] * 4.1)
+    nu, nv = (72, 60) if CFG["lod"] else (150, 120)
+    U = np.linspace(-1, 1, nu)
+    U = math.pi * (.42 * U + .58 * U ** 3)                  # more columns where the face is
+    V = np.linspace(-math.pi / 2, math.pi / 2, nv)
+    uu, vv = np.meshgrid(U, V, indexing="ij")
+    b.grid(face(uu, vv), mat, True)
+    line = lambda u, v, r, m: b.tube(face(u, v), r * np.sin(np.linspace(.12, math.pi - .12, len(u))) ** .6, 6, m)
+    w = np.linspace(-1, 1, 15)
+    for sx in (-1, 1):
+        line(sx * (.30 + .155 * w), -.050 + .030 * w ** 2 + .012 * w, .0055, "black")         # lowered eyes
+        line(sx * (.34 + .27 * w), .235 - .060 * w ** 2 - .028 * w, .0050, "black")           # brow line
+        B((sx * .222, .02, 2.36), (.026, .052, .10), 12, 10)                                 # long ears
+        B((sx * .224, .005, 2.235), (.022, .034, .085), 12, 10)
+    line(.165 * w, -.380 + .020 * w ** 2, .0045, "black")                                     # mouth
+    b.blob(face(np.array(0.0), np.array(.33)), .015, "gold", 10, 8)
+    # ---- hair in snail curls, rising to the crown
+    n = 210 if CFG["lod"] else 420
+    i = np.arange(n) + .5
+    v = np.arcsin(1 - 2 * i / n)
+    u = (i * 2.399963 + math.pi) % TAU - math.pi
+    keep = v > .50 - .95 * smooth(.62, 1.15, np.abs(u))
+    b.blob(hc + [0, .02, .035], hr * [1.0, 1.0, .985], "black", 28, 20, M=Rx(.16))
+    r = .027 if CFG["lod"] else .0205
+    for a, e in zip(u[keep], v[keep]):
+        d = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
+        b.blob(hc + [0, .004, .012] + d * hr * 1.045, r, "black", 8, 6)
+    top = np.array([0, .035, 2.655])
+    b.blob(top, (.112, .115, .095), "black", 18, 12)
+    m = 46 if CFG["lod"] else 90
+    for k in range(m // 2 + 6):
+        e, a = math.asin(1 - 2 * (k + .5) / m), k * 2.399963
+        b.blob(top + np.array([math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)]) * [.118, .120, .10], r, "black", 8, 6)
+    b.blob(top + [0, -.105, -.045], .020, "redlac", 10, 8)
+    # ---- halo: ring and rays behind the head, boat-shaped back plate, flames
+    c = np.array([0, .33, 2.36])
+    for r0, w_ in ((.43, .030), (.50, .012), (.62, .026)):
+        a = np.linspace(0, TAU, 57)
+        b.tube(c + np.stack([r0 * np.cos(a), 0 * a, r0 * np.sin(a)], 1), w_, 8, mat)
+    for a in np.arange(32) * TAU / 32:
         d = np.array([math.cos(a), 0, math.sin(a)])
-        b.beam(c + d * .15, c + d * .60, .018, .018, mat, up=(0, 1, 0), bevel=0)
-    H = [(.60, 0), (.95, .55), (1.12, 1.15), (1.08, 1.75), (.85, 2.35), (.45, 2.85), (0, 3.3)]
-    H = np.array(H) + [0, .75]
-    pl = spline(np.vstack([H, (H[:-1] * [-1, 1])[::-1]]), 4, 70)
-    b.extrude(pl, .05, mat, frame((0, .46, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0)), bevel=.01)
-    n = len(pl)
-    for i in range(6, n - 5, 1):
-        q = np.array([pl[i, 0], .44, pl[i, 1]])
-        d = norm(np.array([pl[i, 0] * 1.0, 0, (pl[i, 1] - 1.7) * .6 + .35]))
-        b.cyl(q - d * .05, q + d * (.20 + .06 * (i % 2)), .07, .006, 6, mat)
+        b.beam(c + d * .15, c + d * .60, .014, .014, mat, up=(0, 1, 0), bevel=0)
+    H = np.array([(.62, .75), (.96, 1.30), (1.13, 1.90), (1.09, 2.50), (.86, 3.10), (.46, 3.60), (0, 4.02)])
+    half = spline(H, 10, closed=False)
+    pl = np.vstack([half, (half[:-1] * [-1, 1])[::-1]])
+    at = lambda q, y: np.stack([q[:, 0], np.full(len(q), y), q[:, 1]], 1)
+    fr = frame((0, .46, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0))
+    mid = np.array([0, 2.2])
+    # the plate as rows from edge to edge, so it fills cleanly
+    for y, fl in ((.435, False), (.485, True)):
+        X = np.linspace(-1, 1, 9)
+        b.grid(np.stack([np.stack([half[:, 0] * x, np.full(len(half), y), half[:, 1]], 1) for x in X], 0), mat, True, flip=fl)
+    for k, w_ in ((1.0, .030), (.90, .012), (.66, .016)):
+        q = mid + (pl - mid) * k
+        b.tube(at(q, .425), w_, 8, mat)
+    fl = np.array([(-.075, 0), (-.10, .07), (-.085, .15), (-.03, .22), (.05, .27), (.11, .36), (.095, .25), (.075, .17), (.085, .09), (.07, 0)])     # one tongue of flame
+    fl = spline(fl, 4, 80)
+    arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(half, axis=0), axis=1))]
+    for sx in (-1, 1):
+        for k, a in enumerate(np.linspace(.35, arc[-1] - .10, 17)):
+            q = np.array([np.interp(a, arc, half[:, 0]), np.interp(a, arc, half[:, 1])])
+            e = np.array([np.interp(a + .02, arc, half[:, 0]), np.interp(a + .02, arc, half[:, 1])]) - q
+            tn = e / np.linalg.norm(e)
+            out = np.array([tn[1], -tn[0]])
+            up = norm(out * .62 + tn * .78)                   # flames lean along the rim toward the tip
+            sd = np.array([up[1], -up[0]])
+            sz = .82 + .34 * (k % 2)
+            M = frame((sx * q[0], .455 - .012 * (k % 2), q[1]), (-sx * sd[0], 0, -sd[1]), (sx * up[0], 0, up[1]), (0, -1, 0)) @ S(sz)
+            b.extrude(fl, .035, mat, M, bevel=.008)
+    b.extrude(np.array([(-.10, -.12), (.10, -.12), (.13, .08), (.05, .22), (0, .46), (-.05, .22), (-.13, .08)]), .045, mat, frame((0, .45, 3.98), (1, 0, 0), (0, 0, 1), (0, -1, 0)), bevel=.01)
     return b.tf(T(*p) @ S(s))
 
 
 def flower_vase(mb, p, s=1.0):
-    mb.lathe([(.10, 0), (.13, .02), (.08, .10), (.16, .28), (.14, .42), (.07, .50), (.11, .56)], 14, "bronze", T(*p) @ S(s))
+    prof = spline(np.array([(.10, 0), (.115, .02), (.075, .07), (.10, .15), (.165, .27), (.15, .39), (.075, .47), (.07, .51), (.115, .56)]), 5, closed=False)
+    mb.lathe([(0.001, .0)] + [tuple(q) for q in prof] + [(.10, .555), (.06, .50)], 22, "bronze", T(*p) @ S(s))
     for a in np.linspace(-.7, .7, 5):
         q = np.asarray(p) + np.array([0, 0, .52 * s])
         e = q + np.array([math.sin(a) * .5, -.05, .55 + .1 * math.cos(3 * a)]) * s
         mb.cyl(q, e, .012 * s, .008 * s, 5, "gold")
-        mb.blob(e, (.10 * s, .10 * s, .12 * s), "goldleaf", 7, 5)
+        d = norm(e - q)
+        for k in range(5):                                  # lotus bud: petals around a core
+            g_ = k * TAU / 5
+            o = np.array([math.cos(g_), math.sin(g_), 0]) * .040 * s
+            mb.blob(e + o + d * .02 * s, (.055 * s, .055 * s, .115 * s), "goldleaf", 9, 7)
+        mb.blob(e + d * .05 * s, (.05 * s, .05 * s, .12 * s), "goldleaf", 9, 7)
 
 
 # =================================================================== Main hall
@@ -323,7 +419,9 @@ def hondo():
         m.box((x, 0, F + 6.2), (.10, 2 * Y, .12), "black", bevel=0)
     for y in np.arange(-5.4, 5.5, .9):
         m.box((0, y, F + 6.2), (2 * X, .10, .12), "black", bevel=0)
-    m.box((0, 3.6, F + 2.6), (9.4, .12, 5.2), "goldleaf", bevel=0)
+    m.box((0, 3.61, F + 2.6), (9.4, .10, 5.2), "black", bevel=0)
+    gx, gz = np.meshgrid(np.linspace(-4.7, 4.7, 41), np.linspace(F, F + 5.2, 23), indexing="ij")
+    m.grid(np.stack([gx, 0 * gx + 3.55, gz], -1), "goldleaf", False)                    # leaf screen, fine enough to hold baked light
     for x in np.linspace(-4.7, 4.7, 7):
         m.box((x, 3.5, F + 2.6), (.14, .14, 5.2), "black")
     m.box((0, 1.9, F + .35), (7.6, 2.9, .70), "black", bevel=.03)
